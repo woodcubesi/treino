@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Treino</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Controle pessoal de treino</p>
+          <h1>Treino</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="ghost-button" id="backup-button" type="button">Exportar dados</button>
+          <button class="ghost-button" id="import-button" type="button">Importar dados</button>
+          <input id="import-input" class="file-input" type="file" accept="application/json" />
+        </div>
+      </header>
+      <p class="file-status" id="file-status" role="status" aria-live="polite"></p>
+
+      <main class="workspace">
+        <aside class="entry-column">
+          <section class="panel">
+            <div class="section-heading">
+              <p class="eyebrow">Registro diário</p>
+              <h2 id="form-title">Novo treino</h2>
+            </div>
+
+            <form id="workout-form" class="stacked-form">
+              <input id="record-id" type="hidden" />
+
+              <label>
+                Tipo de treino
+                <select id="training-type" required>
+                  <option value="">Selecione</option>
+                  <optgroup label="Academia">
+                    <option>Esteira</option>
+                    <option>Bike</option>
+                    <option>Elíptico</option>
+                    <option>Escada</option>
+                    <option>Musculação</option>
+                    <option>Crossfit</option>
+                    <option>Pilates</option>
+                    <option>Natação</option>
+                  </optgroup>
+                  <optgroup label="Ao ar livre">
+                    <option>Corrida</option>
+                    <option>Caminhada</option>
+                  </optgroup>
+                </select>
+              </label>
+
+              <div class="form-grid two">
+                <label>
+                  Data
+                  <input id="workout-date" type="date" required />
+                </label>
+                <label>
+                  Hora
+                  <input id="workout-time" type="time" required />
+                </label>
+              </div>
+
+              <div class="form-grid two">
+                <label>
+                  Tempo (min)
+                  <input id="duration" type="number" min="1" step="1" required />
+                </label>
+                <label>
+                  Calorias
+                  <input id="calories" type="number" min="0" step="1" required />
+                </label>
+              </div>
+
+              <div class="form-grid two">
+                <label>
+                  Frequência cardíaca
+                  <input id="heart-rate" type="number" min="1" step="1" required />
+                </label>
+                <label>
+                  Distância (km)
+                  <input id="distance" type="number" min="0" step="0.01" />
+                </label>
+              </div>
+              <p class="field-note" id="distance-note">Selecione um treino para ver se distância se aplica.</p>
+
+              <div class="form-grid two">
+                <label>
+                  Peso (kg)
+                  <input id="weight" type="number" min="0" step="0.1" />
+                </label>
+                <label>
+                  Gordura corporal (%)
+                  <input id="body-fat" type="number" min="0" max="100" step="0.1" />
+                </label>
+              </div>
+
+              <label>
+                Observações
+                <textarea id="notes" rows="3" maxlength="240"></textarea>
+              </label>
+
+              <div class="button-row">
+                <button class="primary-button" type="submit">Salvar treino</button>
+                <button class="ghost-button hidden" id="cancel-edit" type="button">Cancelar</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="section-heading">
+              <p class="eyebrow">Informações cardíacas</p>
+              <h2>Perfil</h2>
+            </div>
+            <form id="profile-form" class="stacked-form">
+              <div class="form-grid two">
+                <label>
+                  Idade
+                  <input id="age" type="number" min="1" max="120" step="1" />
+                </label>
+                <label>
+                  Peso inicial (kg)
+                  <input id="initial-weight" type="number" min="0" step="0.1" />
+                </label>
+              </div>
+              <button class="secondary-button" type="submit">Atualizar perfil</button>
+            </form>
+            <div class="heart-summary">
+              <div>
+                <span>FC máxima</span>
+                <strong id="max-heart-rate">--</strong>
+              </div>
+              <div>
+                <span>Conta</span>
+                <strong>220 - idade</strong>
+              </div>
+            </div>
+            <div id="zone-list" class="zone-list"></div>
+          </section>
+        </aside>
+
+        <section class="dashboard">
+          <section class="report-bar">
+            <div>
+              <p class="eyebrow">Relatório</p>
+              <h2>Visão geral dos treinos</h2>
+            </div>
+            <div class="range-controls">
+              <label>
+                Início
+                <input id="filter-start" type="date" />
+              </label>
+              <label>
+                Fim
+                <input id="filter-end" type="date" />
+              </label>
+              <button class="secondary-button" id="apply-filter" type="button">Aplicar</button>
+              <button class="ghost-button" id="clear-filter" type="button">Limpar</button>
+              <button class="primary-button" id="pdf-button" type="button">Baixar PDF</button>
+            </div>
+          </section>
+
+          <section class="metric-grid" aria-label="Indicadores acumulados">
+            <article class="metric-card">
+              <span>Treinos</span>
+              <strong id="total-workouts">0</strong>
+              <small id="range-label">Todos os registros</small>
+            </article>
+            <article class="metric-card">
+              <span>Horas de treino</span>
+              <strong id="total-hours">0h</strong>
+              <small id="avg-duration">Média: 0 min</small>
+            </article>
+            <article class="metric-card">
+              <span>Calorias queimadas</span>
+              <strong id="total-calories">0</strong>
+              <small id="calories-per-hour">0 cal/h</small>
+            </article>
+            <article class="metric-card">
+              <span>Distância</span>
+              <strong id="total-distance">0 km</strong>
+              <small id="pace-label">Sem distância</small>
+            </article>
+            <article class="metric-card">
+              <span>FC média</span>
+              <strong id="avg-heart-rate">--</strong>
+              <small id="heart-percent">Defina sua idade</small>
+            </article>
+            <article class="metric-card">
+              <span>Perda de peso</span>
+              <strong id="weight-loss">--</strong>
+              <small id="fat-change">Gordura: --</small>
+            </article>
+          </section>
+
+          <section class="panel">
+            <div class="section-heading inline">
+              <div>
+                <p class="eyebrow">Eficiência por modalidade</p>
+                <h2>Tempo, calorias e percentual</h2>
+              </div>
+              <span id="filtered-count" class="pill">0 registros</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tipo</th>
+                    <th>Treinos</th>
+                    <th>Horas</th>
+                    <th>% tempo</th>
+                    <th>Calorias</th>
+                    <th>% calorias</th>
+                    <th>Cal/h</th>
+                  </tr>
+                </thead>
+                <tbody id="type-breakdown"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="section-heading inline">
+              <div>
+                <p class="eyebrow">Histórico</p>
+                <h2>Treinos registrados</h2>
+              </div>
+              <button class="ghost-button danger" id="clear-all" type="button">Apagar tudo</button>
+            </div>
+            <div id="empty-state" class="empty-state">
+              <h3>Nenhum treino registrado ainda</h3>
+              <p>Preencha o formulário para começar a montar seu histórico acumulado.</p>
+            </div>
+            <div class="table-wrap" id="history-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Tipo</th>
+                    <th>Tempo</th>
+                    <th>Calorias</th>
+                    <th>FC</th>
+                    <th>Distância</th>
+                    <th>Peso</th>
+                    <th>Gordura</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="history-table"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
