@@ -410,39 +410,127 @@ function renderTypeBreakdown(summary) {
     .join("");
 }
 
+function formatMonthLabel(key) {
+  if (key === "sem-data") return "Sem data";
+  const [year, month] = key.split("-").map(Number);
+  const label = new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(year, month - 1, 1));
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function workoutCountLabel(count) {
+  return `${count} ${count === 1 ? "treino" : "treinos"}`;
+}
+
+function groupHistoryByMonth(list) {
+  const groups = new Map();
+
+  list.forEach((workout) => {
+    const key = workout.date ? workout.date.slice(0, 7) : "sem-data";
+    const group = groups.get(key) || {
+      key,
+      label: formatMonthLabel(key),
+      items: [],
+      minutes: 0,
+      calories: 0,
+      distance: 0,
+    };
+
+    group.items.push(workout);
+    group.minutes += workout.durationMinutes;
+    group.calories += workout.calories;
+    group.distance += workout.distanceKm || 0;
+    groups.set(key, group);
+  });
+
+  return Array.from(groups.values());
+}
+
+function renderHistoryActions(workout) {
+  const isPendingDelete = pendingDeleteId === workout.id;
+
+  if (isPendingDelete) {
+    return `
+      <button class="action-button danger" type="button" data-action="confirm-delete" data-id="${workout.id}">Confirmar</button>
+      <button class="action-button" type="button" data-action="cancel-delete" data-id="${workout.id}">Cancelar</button>
+    `;
+  }
+
+  return `
+    <button class="action-button" type="button" data-action="edit" data-id="${workout.id}">Editar</button>
+    <button class="action-button danger" type="button" data-action="delete" data-id="${workout.id}">Excluir</button>
+  `;
+}
+
+function renderHistoryItem(workout) {
+  const distance = workout.distanceKm === null ? "--" : `${formatNumber(workout.distanceKm, 2)} km`;
+  const weight = workout.weightKg === null ? "--" : `${formatNumber(workout.weightKg, 1)} kg`;
+  const fat = workout.bodyFat === null ? "--" : `${formatNumber(workout.bodyFat, 1)}%`;
+
+  return `
+    <article class="history-item">
+      <div class="history-item-main">
+        <div>
+          <strong>${workout.type}</strong>
+          <small>${formatDate(workout.date)} às ${workout.time} · ${workout.category}</small>
+        </div>
+        <span class="pill">${workout.durationMinutes} min</span>
+      </div>
+      <dl class="history-details">
+        <div>
+          <dt>Calorias</dt>
+          <dd>${formatNumber(workout.calories, 0)}</dd>
+        </div>
+        <div>
+          <dt>FC</dt>
+          <dd>${workout.heartRate} bpm</dd>
+        </div>
+        <div>
+          <dt>Distância</dt>
+          <dd>${distance}</dd>
+        </div>
+        <div>
+          <dt>Peso</dt>
+          <dd>${weight}</dd>
+        </div>
+        <div>
+          <dt>Gordura</dt>
+          <dd>${fat}</dd>
+        </div>
+      </dl>
+      <div class="actions history-actions">
+        ${renderHistoryActions(workout)}
+      </div>
+    </article>
+  `;
+}
+
 function renderHistory(list) {
   const hasRows = list.length > 0;
   els.emptyState.classList.toggle("hidden", hasRows);
   els.historyWrap.classList.toggle("hidden", !hasRows);
 
-  els.historyTable.innerHTML = list
-    .map((workout) => {
-      const distance = workout.distanceKm === null ? "--" : `${formatNumber(workout.distanceKm, 2)} km`;
-      const weight = workout.weightKg === null ? "--" : `${formatNumber(workout.weightKg, 1)} kg`;
-      const fat = workout.bodyFat === null ? "--" : `${formatNumber(workout.bodyFat, 1)}%`;
-      const isPendingDelete = pendingDeleteId === workout.id;
+  els.historyTable.innerHTML = groupHistoryByMonth(list)
+    .map((group) => {
+      const shouldOpen = group.items.some((workout) => workout.id === pendingDeleteId);
+      const distanceLabel = group.distance ? `${formatNumber(group.distance, 2)} km` : "sem distância";
       return `
-        <tr>
-          <td data-label="Data">${formatDate(workout.date)}<br><small>${workout.time}</small></td>
-          <td data-label="Tipo"><strong>${workout.type}</strong><br><small>${workout.category}</small></td>
-          <td data-label="Tempo">${workout.durationMinutes} min</td>
-          <td data-label="Calorias">${formatNumber(workout.calories, 0)}</td>
-          <td data-label="FC">${workout.heartRate} bpm</td>
-          <td data-label="Distância">${distance}</td>
-          <td data-label="Peso">${weight}</td>
-          <td data-label="Gordura">${fat}</td>
-          <td data-label="Ações">
-            <div class="actions">
-              ${
-                isPendingDelete
-                  ? `<button class="action-button danger" type="button" data-action="confirm-delete" data-id="${workout.id}">Confirmar</button>
-                     <button class="action-button" type="button" data-action="cancel-delete" data-id="${workout.id}">Cancelar</button>`
-                  : `<button class="action-button" type="button" data-action="edit" data-id="${workout.id}">Editar</button>
-                     <button class="action-button danger" type="button" data-action="delete" data-id="${workout.id}">Excluir</button>`
-              }
-            </div>
-          </td>
-        </tr>
+        <details class="history-group" ${shouldOpen ? "open" : ""}>
+          <summary>
+            <span>
+              <strong>${group.label}</strong>
+              <small>${workoutCountLabel(group.items.length)}</small>
+            </span>
+            <span class="group-summary">
+              ${formatHours(group.minutes)} · ${formatNumber(group.calories, 0)} cal · ${distanceLabel}
+            </span>
+          </summary>
+          <div class="history-list">
+            ${group.items.map(renderHistoryItem).join("")}
+          </div>
+        </details>
       `;
     })
     .join("");
